@@ -8,11 +8,14 @@ A browser-based set of spelling games for a young learner. Everything runs as pl
 
 | File | What it is |
 |---|---|
-| `index.html` | The whole app: styles, the ten games, tab switching, and the word-list menus. One file, roughly 3,550 lines. |
+| `index.html` | The whole app: styles, the ten games, the Progress tab, tab switching, and the word-list menus. One file, roughly 3,650 lines. |
 | `words.js` | Word list data (`WORD_LISTS`) and the `fd()` decoy helper. Loaded by both HTML pages. Edit this to add or change lists; the HTML does not need to change. |
 | `meanings.js` | Kid-friendly meanings (`MEANINGS`) for the 987 LMB words that don't have one in `words.js`. Loaded after `words.js` by `index.html`; it fills in `meaning` only where a word has none. Used as Crossword clues. |
 | `dictionary.js` | The English word list (`DICTIONARY`, public-domain ENABLE list with rude words removed) that Word Blitz uses to check bonus words. Big (1.7 MB), so `index.html` loads it only when Word Blitz is opened. |
 | `puzzles.js` | Riddles (`RIDDLES`) and emoji pictures (`PICTURES`) for Escape Room clues, keyed by lowercase word. Loaded after `meanings.js` by `index.html`. |
+| `progress.js` | Progress tracking (`progress`): saves every finished game in `localStorage`, sends it to a Google Sheet if one is connected, and draws the 📊 Progress tab. Loaded after the shared helpers by `index.html`. |
+| `sheet-script.gs` | The Google Apps Script that receives games and adds them as rows in the parent's Google Sheet. Not used by the page itself; pasted into the sheet's Apps Script editor. |
+| `SHEET-SETUP.md` | Step-by-step setup for the Google Sheet (make the sheet, paste the script, deploy it as a web app, paste the link into the Progress tab). |
 | `print.html` | A printable black-and-white "DECODE" worksheet (Code Breaker on paper) for any list, plus a page of cipher keys. |
 | `LMB-reference.md` | Where the Lindamood-Bell / Seeing Stars word lists come from and how pages map to lists. |
 | `LMB-words-image/` | Photos of the 10 Seeing Stars source pages (Star Words 1–1000). Local only: left out of git by `.gitignore` because they are copyrighted. |
@@ -62,14 +65,15 @@ These are simple. Sometimes they make a real word (e.g. `I` → `E`, `Is`), and 
 Order in the file:
 
 1. **`<style>`**: all CSS.
-2. **Markup**: title, tab bar (`#tabs`), word-list menus (`#listSchool`, `#listLMB`), then one container per game (`#curtainGame`, `#scrambleGame`, `#decodeGame`, `#morseGame`, `#blasterGame`, `#crosswordGame`, `#wordguessGame`, `#wordblitzGame`, `#wordhuntGame`, `#escapeGame`). Each game has three panels: start, in-game, and end.
+2. **Markup**: title, tab bar (`#tabs`), word-list menus (`#listSchool`, `#listLMB`), then one container per game (`#curtainGame`, `#scrambleGame`, `#decodeGame`, `#morseGame`, `#blasterGame`, `#crosswordGame`, `#wordguessGame`, `#wordblitzGame`, `#wordhuntGame`, `#escapeGame`). Each game has three panels: start, in-game, and end. Then `#progressGame` (the 📊 Progress tab).
 3. **`words.js`**, **`meanings.js`**, and **`puzzles.js`**, then a **shared helpers** script:
    - `$(id)`: shorthand for `getElementById`.
    - `WORDS`: the active list's `words` array. All games read from it.
    - `shuffle(array)`: returns a shuffled copy.
    - `speak(text)` / `canSpeak`: browser text-to-speech (Web Speech API) at rate 0.85.
+   Then **`progress.js`** (see "Progress tracking" below).
 4. **One script/module per game**. Each is an IIFE (`const curtain = (function () { ... })()`) that keeps its own state and returns `{ stop }`.
-5. **Tab switching**: the `GAMES` table maps each game to its tab button, panel, and `stop()`. Switching tabs calls `stop()` on every game you're leaving, which sends it back to its start screen.
+5. **Tab switching**: the `GAMES` table maps each game to its tab button, panel, and `stop()`. Switching tabs calls `stop()` on every game you're leaving, which sends it back to its start screen. The Progress tab is in `GAMES` too (its `stop` does nothing); opening it redraws it and hides the list menus.
 6. **List menus**: two `<select>`s (`MENUS`): School lists and LMB lists (`isLMB` = name starts with "LMB"). Each starts with a "Pick a list" option. Picking a list in one menu sets the other back to "Pick a list" (`chooseList`, `showListInMenus`); choosing "Pick a list" by itself changes nothing. Choosing a list sets `WORDS`, saves the list's **name** in `localStorage` (key `spellingGames.list`), and calls `stop()` on every game. On load, the saved name is used if it matches a list; otherwise `DEFAULT_LIST` (`LMB 31`), or the first list if that's missing. Saving by name means adding or reordering lists doesn't change his choice. Storage reads and writes are wrapped in `try`, so a blocked-storage browser just falls back to the default. `print.html` has its own picker and doesn't use the saved list.
 7. **Arrow keys**: ↑/↓ move to the previous/next list in the menu being used (they stop at its ends) whenever no round is being played (start and end screens). During a round they do nothing. Each `GAMES` entry's `round` field names its in-round panel, which is how the page tells.
 
@@ -81,12 +85,13 @@ Each game follows the same pattern, so a new game should too:
 - `showWord()` / `startRound()`: set up one word.
 - `win()`: add points, wait about 1 second (or advance right away on **Enter**), then go to the next word or `finish()`.
 - `finish()` / `endGame()`: show the end panel with score and, where it applies, best score/time and words to practice.
+- Call `progress.begin('<game>')` when a round starts and `progress.record('<game>', {...})` in `finish()` (see "Progress tracking"). Add the game's display name to `NAMES` in `progress.js` and `GAME_NAMES` in `sheet-script.gs`.
 - `stop()`: clear timers, stop the animation loop or speech, and go back to the start panel.
 - Then add an entry to `GAMES`, a tab button, and a container with start/game/end panels.
 
 Every game uses the whole active list in random order. Pointer events (`pointerdown`) are used throughout so mouse and touch both work.
 
-**High scores and best times live only in memory.** They reset when the page reloads (nothing is saved to `localStorage`).
+**High scores and best times live only in memory.** They reset when the page reloads (only the chosen list and the progress history are saved in `localStorage`).
 
 ## The games
 
@@ -227,6 +232,18 @@ Every game uses the whole active list in random order. Pointer events (`pointerd
 - A timer runs for the whole game. The end screen shows the time, the fastest escape for this list this session (in memory), hints used, and "Words to practice" (any lock with a hint or a misspelling). No points.
 
 
+## Progress tracking (`progress.js`, 📊 Progress tab)
+
+- **What's saved:** one record per *finished* game (quitting partway or switching lists records nothing):
+  `{ id, when, list, game, words, correct, missed, score, seconds, details, sent }`, stored as a JSON array in `localStorage` key `spellingGames.progress`.
+  - `progress.begin(game)` marks when a round started (for `seconds`). `progress.record(game, { words, missed, correct?, score?, details? })` saves it. `correct` defaults to `words - missed.length`. `missed` is lowercased and de-duplicated.
+  - `missed` per game: Curtain and Blaster = not right on the first try; Scramble and Code Breaker = at least one wrong check; Morse Maker = fixed a letter; Crossword = any wrong try; Word Guess = gave up; Word Blitz = list words not found; Escape Room = locks needing a hint or a wrong try; Word Hunt = none (you can't finish without finding them all).
+  - `details`: Word Guess (average guesses, clues used), Word Blitz (bonus words), Escape Room (hints).
+- **Progress tab:** totals (games, words practiced, % right with no mistakes, minutes), the most-missed words in the last 30 games, tables by list and by game, and the 25 most recent games. Buttons: **Download as a spreadsheet** (CSV of everything) and **Erase saved progress**.
+- **Google Sheet:** the parent's own sheet runs `sheet-script.gs` as a web app (setup in `SHEET-SETUP.md`). Its `/exec` link is pasted into the Progress tab and saved in `localStorage` key `spellingGames.sheetUrl`, so it's never in the public repo. Each browser needs it pasted once.
+  - After each game, and on page load and when the browser comes back online, unsent games are POSTed one at a time (`mode: 'no-cors'`, `text/plain` JSON body) and marked `sent`. The reply can't be read, so "sent" means the request went out. Saving a link marks every game unsent so a new sheet gets the full history.
+  - The script skips any `id` it already has, so a resend makes no duplicate rows. It adds a row to the **Games** tab: Date, List, Game, Words, Correct, % correct, Words to practice, Score, Minutes, Details, ID. Text that starts with `= + - @` gets a leading `'` so it never runs as a formula.
+
 ## Printable worksheet (`print.html`)
 
 - Title "DECODE". Pick a list, then **Shuffle again** or **Print**.
@@ -241,6 +258,7 @@ Every game uses the whole active list in random order. Pointer events (`pointerd
 
 - **Word Scramble with apostrophes**: 14 LMB words have one (`don't`, `I'll`, ...). The `'` tile can be dragged or tapped, but not typed. (Code Breaker and the worksheet fill it in for you; Scramble could do the same.)
 - **High scores reset on reload** (in memory only).
+- **Progress lives in one browser** unless the Google Sheet is connected. Clearing browser data erases it (the sheet keeps its copy).
 - **`fd()` decoys are weak** for very short words and sometimes make real words.
 - **Blaster doesn't work with LMB lists** (they have meanings now, but no lookalikes).
 - **Typing needs a keyboard** in Code Breaker and Crossword. On an iPad or phone without a keyboard there's no on-screen letter pad yet (Word Guess, Word Blitz, and Escape Room have one; Word Hunt is all clicking).

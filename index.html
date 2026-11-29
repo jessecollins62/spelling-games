@@ -435,6 +435,22 @@
   .er-pad { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; max-width: 640px; margin: 8px auto 0; touch-action: manipulation; }
   .er-pad button { width: 42px; height: 44px; padding: 0; font-size: 1.3rem; border-radius: 8px; background: #fff3c4; color: #3a2400; box-shadow: 0 4px 0 #b88f00; }
   .er-pad button.wide { width: 92px; font-size: 1rem; }
+  /* progress tab (for grown-ups) */
+  #progressGame { max-width: 1000px; }
+  #progressGame.mode > div { width: 100%; text-align: center; }
+  .pg-totals { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin: 6px 0 10px; }
+  .pg-totals div { background: #fff1; border-radius: 12px; padding: 10px 18px; min-width: 150px; font-size: 1rem; }
+  .pg-totals b { display: block; font-size: 2rem; color: #ffd84a; }
+  #progressGame h3 { margin: 22px 0 8px; font-size: 1.4rem; }
+  .pg-words { font-size: 1.3rem; line-height: 1.6; }
+  .pg-words small, .pg-table small { color: #cbb8ff; }
+  .pg-table { border-collapse: collapse; margin: 0 auto; font-size: 1rem; background: #fff1; border-radius: 10px; overflow: hidden; }
+  .pg-table th, .pg-table td { padding: 6px 12px; text-align: left; border-bottom: 1px solid #fff2; }
+  .pg-table th { background: #fff2; }
+  #pgSheet { margin: 26px auto 10px; max-width: 760px; background: #fff1; border-radius: 12px; padding: 10px 18px; text-align: left; }
+  #pgSheet summary { cursor: pointer; font-size: 1.2rem; font-weight: bold; }
+  #pgSheet input { width: 100%; font-size: 1rem; padding: 6px 8px; border-radius: 8px; border: 0; margin: 8px 0; }
+  #progressGame .pg-tools button, #pgSheet button { font-size: 1rem; padding: 8px 18px; margin: 4px; }
 </style>
 </head>
 <body>
@@ -451,6 +467,7 @@
     <button id="tabWordBlitz">⚡ Word Blitz</button>
     <button id="tabWordHunt">🔍 Word Hunt</button>
     <button id="tabEscape">🚪 Escape Room</button>
+    <button id="tabProgress">📊 Progress</button>
   </div>
   <div id="listBar">
     <label>School lists: <select id="listSchool"></select></label>
@@ -801,6 +818,25 @@
     <div id="erModal"><div class="panel" id="erPanel"></div></div>
   </div>
 
+  <div id="progressGame" class="mode" style="display:none">
+    <div>
+      <h2 style="margin:0 0 6px">📊 Progress</h2>
+      <div id="pgBody"></div>
+      <div class="pg-tools" style="margin-top:18px">
+        <button id="pgDownload">⬇️ Download as a spreadsheet</button>
+        <button id="pgClear">🗑️ Erase saved progress</button>
+      </div>
+      <details id="pgSheet">
+        <summary>🔗 Google Sheet</summary>
+        <p id="pgSheetStatus"></p>
+        <p>Every finished game is also added as a row in your Google Sheet, so you can check it from anywhere.
+          Paste the web app link from the setup steps (in SHEET-SETUP.md), then press Save.</p>
+        <input id="pgUrl" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" spellcheck="false">
+        <button id="pgSave">💾 Save</button>
+      </details>
+    </div>
+  </div>
+
 <script src="words.js"></script>
 <script src="meanings.js"></script>
 <script src="puzzles.js"></script>
@@ -825,6 +861,7 @@ function speak(word) {
   speechSynthesis.speak(u);
 }
 </script>
+<script src="progress.js"></script>
 <script>
 // ===== Curtain game =====
 const curtain = (function () {
@@ -851,6 +888,7 @@ const curtain = (function () {
   function startGame() {
     queue = shuffle(WORDS);
     idx = 0; score = 0; missed = [];
+    progress.begin('curtain');
     $('start').style.display = 'none';
     $('end').style.display = 'none';
     $('game').style.display = '';
@@ -911,6 +949,7 @@ const curtain = (function () {
   }
 
   function endGame() {
+    progress.record('curtain', { words: queue.length, missed, score });
     $('game').style.display = 'none';
     $('end').style.display = 'block';
     $('final').textContent = score;
@@ -955,7 +994,7 @@ const scramble = (function () {
     return m + ':' + (s - m * 60).toFixed(1).padStart(4, '0');
   };
 
-  let words, idx, score, current, locked = false, running = false;
+  let words, idx, score, current, missed = [], locked = false, running = false;
   let tiles = [], slots = [], poolCells = [], slotCells = [];
   let advance = null; // set while waiting to move to the next word
   let startTime, timerId, nextTimer, bestTime = null; // best time resets on reload
@@ -970,7 +1009,8 @@ const scramble = (function () {
     clearTimeout(nextTimer);
     clearInterval(timerId);
     words = shuffle(WORDS); // every word on the list, in random order
-    idx = 0; score = 0; running = true;
+    idx = 0; score = 0; running = true; missed = [];
+    progress.begin('scramble');
     $('scTotal').textContent = words.length;
     updateBest();
     show('scGame');
@@ -1072,6 +1112,7 @@ const scramble = (function () {
     void el.offsetWidth; // restart the shake animation
     el.classList.add('wrong');
     $('scMsg').textContent = 'Not quite. Move the letters around!';
+    missed.push(current);
   }
 
   function win() {
@@ -1099,6 +1140,7 @@ const scramble = (function () {
 
   function finish(ms) {
     running = false;
+    progress.record('scramble', { words: words.length, missed, score });
     show('scEnd');
     $('scFinal').textContent = score;
     $('scFinalTime').textContent = fmt(ms);
@@ -1394,13 +1436,14 @@ const decoder = (function () {
   $('dcCodes').firstChild.classList.add('active');
 
   // --- Game ---
-  let words, idx, score, current, answer, given, locked = false, running = false, advance = null, nextTimer;
+  let words, idx, score, current, missed = [], answer, given, locked = false, running = false, advance = null, nextTimer;
 
   function newGame() {
     advance = null;
     clearTimeout(nextTimer);
     words = shuffle(WORDS); // every word on the list, in random order
-    idx = 0; score = 0; running = true;
+    idx = 0; score = 0; running = true; missed = [];
+    progress.begin('decode');
     $('dcTotal').textContent = words.length;
     show('dcGame');
     showWord();
@@ -1491,6 +1534,7 @@ const decoder = (function () {
     void el.offsetWidth; // restart the shake animation
     el.classList.add('wrong');
     $('dcMsg').textContent = 'Not quite. Check the key and try again!';
+    missed.push(current);
   }
 
   function win() {
@@ -1513,6 +1557,7 @@ const decoder = (function () {
 
   function finish() {
     running = false;
+    progress.record('decode', { words: words.length, missed, score });
     show('dcEnd');
     $('dcFinal').textContent = score;
     $('dcOutOf').textContent = 'out of ' + (words.length * POINTS) + ' possible';
@@ -1556,6 +1601,7 @@ const morseMaker = (function () {
     words = shuffle(WORDS);
     idx = 0; score = 0; missed = []; running = true;
     $('mmTotal').textContent = words.length;
+    progress.begin('morse');
     show('mmGame');
     showWord();
   }
@@ -1659,6 +1705,7 @@ const morseMaker = (function () {
 
   function finish() {
     running = false;
+    progress.record('morse', { words: words.length, missed, score });
     show('mmEnd');
     $('mmFinal').textContent = score;
     $('mmOutOf').textContent = 'out of ' + (words.length * POINTS[0]) + ' possible';
@@ -1728,6 +1775,7 @@ const blaster = (function () {
     idx = 0; score = 0; missed = [];
     ship.x = ship.target = W / 2;
     $('blTotal').textContent = words.length;
+    progress.begin('blaster');
     show('blGame');
     if (document.activeElement) document.activeElement.blur(); // so Space fires instead of re-clicking a button
     running = true;
@@ -1779,6 +1827,7 @@ const blaster = (function () {
   function finish() {
     running = false;
     cancelAnimationFrame(raf);
+    progress.record('blaster', { words: words.length, missed, score });
     show('blEnd');
     $('blFinal').textContent = score;
     $('blOutOf').textContent = 'out of ' + (words.length * POINTS[0]) + ' possible';
@@ -2214,6 +2263,7 @@ const crossword = (function () {
     $('cwScore').textContent = 0;
     $('cwDone').textContent = 0;
     $('cwMsg').textContent = '';
+    progress.begin('crossword');
     show('cwGame');
     if (document.activeElement) document.activeElement.blur(); // so typing goes to the puzzle, not a button
     select(0);
@@ -2330,6 +2380,7 @@ const crossword = (function () {
     $('cwFinal').textContent = score;
     $('cwOutOf').textContent = 'out of ' + (puzzle.words.length * POINTS[0]) + ' possible';
     const missed = puzzle.words.filter(w => w.tries > 0).map(w => w.word);
+    progress.record('crossword', { words: puzzle.words.length, missed, score });
     $('cwMissed').innerHTML = missed.length
       ? 'Words to practice: <b>' + missed.join(', ') + '</b>'
       : '⭐ Perfect puzzle! Every word right the first time! ⭐';
@@ -2405,6 +2456,7 @@ const wordGuess = (function () {
     $('wgNone').textContent = '';
     idx = 0; results = []; running = true;
     $('wgTotal').textContent = words.length;
+    progress.begin('wordguess');
     show('wgGame');
     startRound();
   }
@@ -2544,6 +2596,9 @@ const wordGuess = (function () {
     const solved = results.filter(r => !r.gaveUp);
     $('wgFound').textContent = '🎉 You found ' + solved.length + ' of ' + results.length + ' words! 🎉';
     const missed = results.filter(r => r.gaveUp).map(r => r.word);
+    const tries = solved.reduce((n, r) => n + r.tries, 0), clues = results.reduce((n, r) => n + (r.clues || 0), 0);
+    progress.record('wordguess', { words: results.length, missed,
+      details: (solved.length ? 'about ' + Math.round(tries / solved.length) + ' guesses a word, ' : '') + clues + (clues === 1 ? ' clue' : ' clues') });
     $('wgSummary').innerHTML =
       (solved.length ? 'Guesses: ' + solved.map(r => r.word + ' <b>' + r.tries + '</b>' +
         (r.clues ? ' (' + r.clues + (r.clues === 1 ? ' clue)' : ' clues)') : '')).join(', ') + '<br>' : '') +
@@ -2662,6 +2717,7 @@ const wordBlitz = (function () {
     running = true;
     $('whTotal').textContent = targets.length;
     say('');
+    progress.begin('wordblitz');
     show('whGame');
     render();
   }
@@ -2797,6 +2853,8 @@ const wordBlitz = (function () {
     $('whEndTitle').textContent = all ? '🎉 You found every word! 🎉' : 'Nice hunting!';
     $('whEndScore').textContent = score + ' pts';
     const missed = targets.filter(t => !found.has(t.key)).map(t => esc(t.word));
+    progress.record('wordblitz', { words: targets.length, missed: targets.filter(t => !found.has(t.key)).map(t => t.word), score,
+      details: bonus.size + (bonus.size === 1 ? ' bonus word' : ' bonus words') });
     $('whSummary').innerHTML =
       'Words found: <b>' + (found.size + bonus.size) + '</b><br>' +
       'Spelling words: <b>' + found.size + '</b> of ' + targets.length + '<br>' +
@@ -2883,6 +2941,7 @@ const wordSearch = (function () {
     showTime();
     $('wsTotal').textContent = words.length;
     say('');
+    progress.begin('wordhunt');
     show('wsGame');
     drawGrid();
     render();
@@ -2986,6 +3045,7 @@ const wordSearch = (function () {
     const ms = Date.now() - startTime;
     const name = listName(), best = bestTimes[name];
     if (best === undefined || ms < best) bestTimes[name] = ms;
+    progress.record('wordhunt', { words: words.length, missed: [] });
     show('wsEnd');
     $('wsFinalTime').textContent = '⏱️ ' + clock(ms);
     $('wsBestMsg').textContent = best === undefined ? '' : ms < best ? '🏆 New fastest time!' : 'Fastest time: ' + clock(best);
@@ -3164,6 +3224,7 @@ const escapeRoom = (function () {
     $('erTotal').textContent = words.length;
     $('erRooms').textContent = rooms.length;
     closeModal();
+    progress.begin('escape');
     show('erGame');
     render();
   }
@@ -3475,6 +3536,8 @@ const escapeRoom = (function () {
     const locks = rooms.flatMap(R => R.things.filter(t => t.word));
     const hints = locks.reduce((n, t) => n + t.hints, 0);
     const practice = locks.filter(t => t.hints || t.tries).map(t => esc(t.word.word));
+    progress.record('escape', { words: locks.length, missed: locks.filter(t => t.hints || t.tries).map(t => t.word.word),
+      details: hints + (hints === 1 ? ' hint' : ' hints') });
     $('erSummary').innerHTML =
       (record && best !== undefined ? '🏆 New fastest escape!<br>' : best !== undefined ? 'Fastest escape: ' + clock(best) + '<br>' : '') +
       'Hints used: <b>' + hints + '</b><br>' +
@@ -3514,6 +3577,7 @@ const GAMES = {
   wordblitz: { tab: 'tabWordBlitz', panel: 'wordblitzGame', round: 'whGame', stop: () => wordBlitz.stop() },
   wordhunt:  { tab: 'tabWordHunt', panel: 'wordhuntGame', round: 'wsGame', stop: () => wordSearch.stop() },
   escape:   { tab: 'tabEscape', panel: 'escapeGame', round: 'erGame', stop: () => escapeRoom.stop() },
+  progress: { tab: 'tabProgress', panel: 'progressGame', round: 'progressGame', stop: () => {} }, // no word list here
 };
 function showTab(which) {
   for (const [name, g] of Object.entries(GAMES)) {
@@ -3524,6 +3588,8 @@ function showTab(which) {
     if (!on && g.stop) g.stop();
   }
   if (which === 'wordblitz') wordBlitz.loadDictionary(); // start loading it before Start is pressed
+  $('listBar').style.visibility = which === 'progress' ? 'hidden' : '';
+  if (which === 'progress') progress.render();
 }
 for (const [name, g] of Object.entries(GAMES)) $(g.tab).onclick = () => showTab(name);
 
