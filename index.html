@@ -862,7 +862,6 @@
     <div id="meGame">
       <div class="hud">
         <div>Pairs <b id="mePairs">0</b> / <b id="meTotal">0</b></div>
-        <div>Tries <b id="meTries">0</b></div>
         <div>Time <b id="meTime">0:00</b></div>
       </div>
       <div id="meMsg"></div>
@@ -3698,7 +3697,6 @@ const memory = (function () {
       el.classList.toggle('nope', nope && open.includes(c));
     });
     $('mePairs').textContent = found;
-    $('meTries').textContent = tries;
   }
 
   function flipBack() {
@@ -3745,8 +3743,7 @@ const memory = (function () {
     $('meFinalTime').textContent = '⏱️ ' + clock(ms);
     $('meSummary').innerHTML =
       (record && best !== undefined ? '🏆 New fastest time!<br>' : best !== undefined ? 'Fastest time: ' + clock(best) + '<br>' : '') +
-      'You found all <b>' + pairs + '</b> pairs in <b>' + tries + '</b> tries.' +
-      (tries === pairs ? '<br>⭐ Perfect memory! Every try was a match! ⭐' : '');
+      'You found all <b>' + pairs + '</b> pairs!';
   }
 
   $('meBoard').addEventListener('pointerdown', e => {

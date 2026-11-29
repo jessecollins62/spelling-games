@@ -238,7 +238,7 @@ Every game uses the whole active list in random order. Pointer events (`pointerd
 - Click a card: it flips up and the word is read aloud. Click a second card:
   - **Match** (same word): both get a green outline, stay up a moment, then shrink away and leave empty spaces, so the other cards keep their places.
   - **No match**: red outlines, then both flip back after 1.3 s (`BACK_MS`). Clicking another card before then flips them back right away and turns the new one up.
-- Each pair of flips is one **try**. The HUD shows pairs found, tries, and time. The end screen shows time, fastest time for that list (this session only), and tries; tries = pairs is "Perfect memory".
+- The HUD shows pairs found and time. The end screen shows time and the fastest time for that list (this session only). Tries (each pair of flips) aren't shown to him, because he didn't like being counted; they're only recorded for the Progress tab.
 - No typing and no score. For Progress it records every pair as found (`missed` is empty) with "N tries for M pairs" in `details`.
 - The flip is a quick squeeze (`scaleX(0)`) that swaps which face is shown (`display`), not a 3D turn, so the word can never show through the back of a card. `flip()` reads the card's state when the swap happens, so fast clicks end on the right side.
 
