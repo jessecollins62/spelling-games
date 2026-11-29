@@ -4,11 +4,6 @@
 
 const TAB = 'Games';
 const HEADERS = ['Date', 'List', 'Game', 'Words', 'Correct', '% correct', 'Words to practice', 'Score', 'Minutes', 'Details', 'ID'];
-const GAME_NAMES = {
-  curtain: 'Curtain Game', scramble: 'Word Scramble', decode: 'Code Breaker', morse: 'Morse Maker',
-  blaster: 'Blaster', crossword: 'Crossword', wordguess: 'Word Guess', wordblitz: 'Word Blitz',
-  wordhunt: 'Word Hunt', escape: 'Escape Room',
-};
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
@@ -22,7 +17,7 @@ function doPost(e) {
     if (!ids.includes(g.id)) {
       const text = v => String(v == null ? '' : v).replace(/^[=+\-@]/, "'$&"); // never run as a formula
       sheet.appendRow([
-        new Date(g.when), text(g.list), GAME_NAMES[g.game] || text(g.game), g.words, g.correct,
+        new Date(g.when), text(g.list), text(g.gameName || g.game), g.words, g.correct,
         g.words ? g.correct / g.words : '', text((g.missed || []).join(', ')), g.score === '' ? '' : g.score,
         g.seconds === '' ? '' : Math.round(g.seconds / 6) / 10, text(g.details), text(g.id),
       ]);

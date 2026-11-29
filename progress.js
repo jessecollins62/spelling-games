@@ -7,11 +7,9 @@
 
 const progress = (function () {
   const KEY = 'spellingGames.progress', URL_KEY = 'spellingGames.sheetUrl';
-  const NAMES = {
-    curtain: '🎭 Curtain Game', scramble: '🔤 Word Scramble', decode: '🔐 Code Breaker', morse: '📡 Morse Maker',
-    blaster: '☄️ Blaster', crossword: '✏️ Crossword', wordguess: '🟩 Word Guess', wordblitz: '⚡ Word Blitz',
-    wordhunt: '🔍 Word Hunt', escape: '🚪 Escape Room',
-  };
+  // A game's name is the text on its tab button ("🎭 Curtain Game"), so new games need no name list here
+  const tabName = g => (typeof GAMES !== 'undefined' && GAMES[g] && $(GAMES[g].tab).textContent.trim()) || g;
+  const plainName = g => tabName(g).replace(/^[^A-Za-z0-9]+/, ''); // without the emoji
   const started = {}; // game -> when its current round began
 
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } };
@@ -56,6 +54,7 @@ const progress = (function () {
     try {
       for (const s of load().filter(s => !s.sent)) {
         const { sent, ...row } = s;
+        row.gameName = plainName(s.game);
         // no-cors: Google doesn't allow reading the reply, but the row still arrives
         await fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(row) });
         const all = load(), saved = all.find(x => x.id === s.id);
@@ -122,10 +121,10 @@ const progress = (function () {
     const groupRows = rows => rows.map(g => [esc(g.k), g.games, g.correct + ' / ' + g.words, pct(g.correct, g.words), g.seconds ? mins(g.seconds) : '', day(g.last)]);
     html += '<h3>By list</h3>' + table(['List', 'Games', 'Right', '', 'Time', 'Last played'], groupRows(group(all, 'list')));
     html += '<h3>By game</h3>' + table(['Game', 'Games', 'Right', '', 'Time', 'Last played'],
-      groupRows(group(all, 'game').map(g => ({ ...g, k: NAMES[g.k] || g.k }))));
+      groupRows(group(all, 'game').map(g => ({ ...g, k: tabName(g.k) }))));
 
     html += '<h3>Recent games</h3>' + table(['When', 'List', 'Game', 'Right', 'Score', 'Time', 'Missed'],
-      all.slice(-25).reverse().map(s => [day(s.when) + ' ' + time(s.when), esc(s.list), NAMES[s.game] || s.game,
+      all.slice(-25).reverse().map(s => [day(s.when) + ' ' + time(s.when), esc(s.list), tabName(s.game),
         s.correct + ' / ' + s.words, s.score, mins(s.seconds), esc(s.missed.join(', ')) + (s.details ? ' <small>' + esc(s.details) + '</small>' : '')]));
     $('pgBody').innerHTML = html;
   }
@@ -133,7 +132,7 @@ const progress = (function () {
   function download() {
     const cell = v => /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
     const lines = [['Date', 'List', 'Game', 'Words', 'Correct', 'Words to practice', 'Score', 'Seconds', 'Details']]
-      .concat(load().map(s => [new Date(s.when).toLocaleString(), s.list, (NAMES[s.game] || s.game).replace(/^\S+ /, ''),
+      .concat(load().map(s => [new Date(s.when).toLocaleString(), s.list, plainName(s.game),
         s.words, s.correct, s.missed.join(' '), s.score, s.seconds, s.details]));
     const blob = new Blob([lines.map(l => l.map(v => cell(String(v))).join(',')).join('\n')], { type: 'text/csv' });
     const a = document.createElement('a');

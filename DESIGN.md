@@ -85,7 +85,7 @@ Each game follows the same pattern, so a new game should too:
 - `showWord()` / `startRound()`: set up one word.
 - `win()`: add points, wait about 1 second (or advance right away on **Enter**), then go to the next word or `finish()`.
 - `finish()` / `endGame()`: show the end panel with score and, where it applies, best score/time and words to practice.
-- Call `progress.begin('<game>')` when a round starts and `progress.record('<game>', {...})` in `finish()` (see "Progress tracking"). Add the game's display name to `NAMES` in `progress.js` and `GAME_NAMES` in `sheet-script.gs`.
+- Call `progress.begin('<game>')` when a round starts and `progress.record('<game>', {...})` in `finish()` (see "Progress tracking"). Nothing else is needed: the Progress tab and the Google Sheet take the game's name from its tab button.
 - `stop()`: clear timers, stop the animation loop or speech, and go back to the start panel.
 - Then add an entry to `GAMES`, a tab button, and a container with start/game/end panels.
 
