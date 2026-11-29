@@ -435,6 +435,44 @@
   .er-pad { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; max-width: 640px; margin: 8px auto 0; touch-action: manipulation; }
   .er-pad button { width: 42px; height: 44px; padding: 0; font-size: 1.3rem; border-radius: 8px; background: #fff3c4; color: #3a2400; box-shadow: 0 4px 0 #b88f00; }
   .er-pad button.wide { width: 92px; font-size: 1rem; }
+  /* memory */
+  #memoryGame { max-width: 1000px; }
+  #memoryGame.mode > div { width: 100%; text-align: center; }
+  #meGame, #meEnd { display: none; }
+  #meEnd .score { font-size: 3rem; color: #ffd84a; margin: 10px 0; }
+  #meBoard { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin: 6px auto 16px; max-width: 900px; touch-action: manipulation; }
+  .me-card { width: 150px; height: 100px; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+  /* flip: squeeze the card flat, swap which face shows, then open it back up (no 3D, so a face can't show through) */
+  .me-inner { position: relative; width: 100%; height: 100%; transition: transform .15s ease-in; }
+  .me-card.turn .me-inner { transform: scaleX(0); }
+  .me-face {
+    position: absolute; inset: 0; border-radius: 14px; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 5px 0 #0005; font-weight: bold;
+  }
+  .me-front, .me-card.up .me-back { display: none; }
+  .me-card.up .me-front { display: flex; }
+  .me-back {
+    font-size: 2.6rem; color: #ffd84a; border: 4px solid #ffd84a;
+    background: repeating-linear-gradient(45deg, #6b4bb5 0 12px, #5a3c9e 12px 24px);
+  }
+  .me-front { background: #fff6d0; color: #3a2400; font-size: 1.8rem; border: 4px solid #ffd84a; }
+  .me-card.long .me-front { font-size: 1.35rem; }
+  .me-card.picked .me-face { border-color: #4cbb5e; box-shadow: 0 5px 0 #0005, 0 0 0 4px #4cbb5e; }
+  @media (hover: hover) { .me-card:not(.up):not(.gone):hover .me-back { filter: brightness(1.2); } }
+  .me-card.gone { visibility: hidden; cursor: default; transition: visibility 0s .6s; }
+  .me-card.gone .me-inner { animation: meGone .6s forwards; }
+  @keyframes meGone { 40% { transform: scale(1.15); } 100% { transform: scale(0); opacity: 0; } }
+  #meTyped { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 56px; }
+  #meTyped.off { opacity: .35; }
+  #meTyped.wrong { animation: shake 0.4s; }
+  #meTyped.wrong .wg-tile.typed { background: #ffb3b3; }
+  #meMsg { font-size: 1.4rem; min-height: 1.6em; margin: 8px 0; }
+  .me-pad { display: flex; flex-direction: column; align-items: center; gap: 6px; touch-action: manipulation; }
+  .me-pad div { display: flex; gap: 6px; }
+  .me-pad button { width: 46px; height: 50px; padding: 0; font-size: 1.4rem; border-radius: 9px; background: #fff3c4; color: #3a2400; box-shadow: 0 4px 0 #b88f00; }
+  .me-pad button.wide { width: 100px; font-size: 1.05rem; }
+  .me-pad button.go { background: #ffd84a; }
+
   /* progress tab (for grown-ups) */
   #progressGame { max-width: 1000px; }
   #progressGame.mode > div { width: 100%; text-align: center; }
@@ -467,6 +505,7 @@
     <button id="tabWordBlitz">⚡ Word Blitz</button>
     <button id="tabWordHunt">🔍 Word Hunt</button>
     <button id="tabEscape">🚪 Escape Room</button>
+    <button id="tabMemory">🃏 Memory</button>
     <button id="tabProgress">📊 Progress</button>
   </div>
   <div id="listBar">
@@ -816,6 +855,36 @@
       <button id="erAgain">🔄 Play again</button>
     </div>
     <div id="erModal"><div class="panel" id="erPanel"></div></div>
+  </div>
+
+  <div id="memoryGame" class="mode" style="display:none">
+    <div id="meStart">
+      <p style="font-size:1.4rem">Every word on your list is hiding under a card!<br>
+        Click a card to flip it and see the word. Look hard and remember it!<br>
+        Then click the card again to flip it back over, and type the word.<br>
+        Get it right and the card disappears. Clear the whole board to win!</p>
+      <div id="meStartBest" style="font-size:1.3rem; margin-bottom:14px"></div>
+      <div id="meNone" style="color:#ff9b9b; margin-bottom:12px"></div>
+      <button id="meGo">Start!</button>
+    </div>
+    <div id="meGame">
+      <div class="hud">
+        <div>Cards left <b id="meLeft">0</b></div>
+        <div>Score <b id="meScore">0</b></div>
+        <div>Time <b id="meTime">0:00</b></div>
+      </div>
+      <div id="meBoard"></div>
+      <div id="meTyped"></div>
+      <div id="meMsg"></div>
+      <div class="me-pad" id="mePad"></div>
+    </div>
+    <div id="meEnd">
+      <div class="big" style="font-size:4rem">🃏🎉</div>
+      <h2>You cleared the board!</h2>
+      <div class="score" id="meFinalTime"></div>
+      <div id="meSummary" style="font-size:1.3rem; margin:10px 0 20px; line-height:1.6"></div>
+      <button id="meAgain">🔄 Play again</button>
+    </div>
   </div>
 
   <div id="progressGame" class="mode" style="display:none">
@@ -3564,6 +3633,191 @@ const escapeRoom = (function () {
   return { stop };
 })();
 
+// ===== Memory: flip a card, remember the word, flip it back, type it =====
+const memory = (function () {
+  const POINTS = [1000, 500]; // right the first time / after a miss
+  const panels = ['meStart', 'meGame', 'meEnd'];
+  const show = id => panels.forEach(p => $(p).style.display = p === id ? 'block' : 'none');
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const clock = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const listName = () => WORD_LISTS.find(l => l.words === WORDS)?.name;
+  const bestTimes = {}; // list name -> fastest time in ms, this session only
+
+  // cards: { word (as written), key (letters only, lowercase), up, gone, tries }
+  // picked: the card he last flipped up; he types its word once it's face down again
+  let cards, picked, typed, score, left, running = false, startTime, tick, finishTimer, stale = false;
+
+  function say(t) { $('meMsg').textContent = t; }
+  function showTime() { $('meTime').textContent = clock(Date.now() - startTime); }
+  function showBest() {
+    const name = listName();
+    $('meStartBest').textContent = bestTimes[name] ? '⏱️ Fastest time for ' + name + ': ' + clock(bestTimes[name]) : '';
+  }
+
+  function newGame() {
+    const seen = new Set();
+    cards = [];
+    for (const w of WORDS) {
+      const key = w.word.toLowerCase().replace(/[^a-z]/g, '');
+      if (key && !seen.has(key)) { seen.add(key); cards.push({ word: w.word, key, up: false, gone: false, tries: 0 }); }
+    }
+    if (!cards.length) { $('meNone').textContent = 'This list has no words this game can use.'; return; }
+    $('meNone').textContent = '';
+    cards = shuffle(cards);
+    picked = null; typed = ''; score = 0; left = cards.length; running = true; stale = false;
+    clearTimeout(finishTimer);
+    $('meBoard').innerHTML = cards.map((c, i) =>
+      '<div class="me-card' + (c.word.length > 8 ? ' long' : '') + '" data-up="false" data-i="' + i + '"><div class="me-inner">' +
+      '<div class="me-face me-back">?</div><div class="me-face me-front">' + esc(c.word) + '</div></div></div>').join('');
+    progress.begin('memory');
+    show('meGame');
+    startTime = Date.now();
+    clearInterval(tick);
+    tick = setInterval(showTime, 250);
+    showTime();
+    say('Click a card to see a word!');
+    render();
+  }
+
+  function stop() {
+    running = false;
+    clearInterval(tick);
+    clearTimeout(finishTimer);
+    show('meStart');
+    showBest();
+  }
+
+  const cardEl = c => $('meBoard').children[cards.indexOf(c)];
+
+  // Turn a card over to match c.up. The swap happens while it's squeezed flat, and reads c.up then,
+  // so quick double clicks still end on the right side.
+  function flip(el, c) {
+    if (el.dataset.up === String(c.up)) return;
+    el.dataset.up = String(c.up);
+    el.classList.add('turn');
+    setTimeout(() => { el.classList.toggle('up', c.up); el.classList.remove('turn'); }, 150);
+  }
+
+  function render() {
+    cards.forEach(c => {
+      const el = cardEl(c);
+      flip(el, c);
+      el.classList.toggle('picked', c === picked && !c.gone);
+    });
+    $('meLeft').textContent = left;
+    $('meScore').textContent = score;
+    const ready = picked && !picked.up && !picked.gone;
+    const box = $('meTyped');
+    box.classList.toggle('off', !ready);
+    box.innerHTML = [...typed].map(ch => '<div class="wg-tile typed">' + esc(ch) + '</div>').join('') +
+      (ready ? '<div class="wg-tile cursor"></div>' : '');
+  }
+
+  function clickCard(i) {
+    const c = cards[i];
+    if (!running || !c || c.gone) return;
+    typed = ''; stale = false;
+    $('meTyped').classList.remove('wrong');
+    if (c.up) {
+      c.up = false;
+      say('Now type the word that was on that card!');
+    } else {
+      cards.forEach(x => x.up = false); // only one card face up at a time
+      c.up = true;
+      picked = c;
+      speak(c.word);
+      say('Remember it! Then click the card to flip it back over.');
+    }
+    render();
+  }
+
+  function typeLetter(ch) {
+    if (!running) return;
+    if (!picked || picked.gone) { say('Click a card to see a word first!'); return; }
+    if (picked.up) { say('Click the card to flip it back over first, then type!'); return; }
+    if (stale) { typed = ''; stale = false; $('meTyped').classList.remove('wrong'); }
+    if (typed.length < 20) typed += ch;
+    render();
+  }
+
+  function backspace() {
+    if (!running || !picked || picked.up) return;
+    if (stale) { typed = ''; stale = false; $('meTyped').classList.remove('wrong'); }
+    typed = typed.slice(0, -1);
+    render();
+  }
+
+  function submit() {
+    if (!running || !picked || picked.up || picked.gone || !typed || stale) return;
+    const c = picked;
+    if (typed.replace(/[^a-z]/g, '') === c.key) {
+      const pts = POINTS[c.tries ? 1 : 0];
+      score += pts;
+      c.gone = true; left--;
+      cardEl(c).classList.add('gone');
+      picked = null; typed = '';
+      say((c.tries ? '✅ ' : '🎉 ') + c.word + '! +' + pts);
+      render();
+      if (!left) finishTimer = setTimeout(finish, 900);
+    } else {
+      c.tries++;
+      stale = true; // the next key starts a fresh try
+      const box = $('meTyped');
+      box.classList.remove('wrong');
+      void box.offsetWidth; // restart the shake animation
+      box.classList.add('wrong');
+      say('Not quite! Click the card to peek again, or try again.');
+    }
+  }
+
+  function finish() {
+    running = false;
+    clearInterval(tick);
+    const ms = Date.now() - startTime;
+    const name = listName(), best = bestTimes[name];
+    const record = best === undefined || ms < best;
+    if (record) bestTimes[name] = ms;
+    const missed = cards.filter(c => c.tries).map(c => c.word);
+    progress.record('memory', { words: cards.length, missed, score });
+    show('meEnd');
+    $('meFinalTime').textContent = '⏱️ ' + clock(ms);
+    $('meSummary').innerHTML =
+      (record && best !== undefined ? '🏆 New fastest time!<br>' : best !== undefined ? 'Fastest time: ' + clock(best) + '<br>' : '') +
+      'Score: <b>' + score + '</b> out of ' + cards.length * POINTS[0] + '<br>' +
+      (missed.length ? 'Words to practice: <b>' + missed.map(esc).join(', ') + '</b>' : '⭐ Every word right the first time! ⭐');
+  }
+
+  // on-screen keyboard for tablets
+  $('mePad').innerHTML = ['qwertyuiop', 'asdfghjkl\'', 'zxcvbnm'].map((row, r) =>
+    '<div>' + (r === 2 ? '<button class="wide" data-k="del">⌫ Delete</button>' : '') +
+    [...row].map(ch => '<button data-k="' + ch + '">' + ch + '</button>').join('') +
+    (r === 2 ? '<button class="wide go" data-k="enter">Enter ✓</button>' : '') + '</div>').join('');
+  $('mePad').addEventListener('pointerdown', e => {
+    const b = e.target.closest('[data-k]');
+    if (!b) return;
+    e.preventDefault();
+    const k = b.dataset.k;
+    if (k === 'del') backspace(); else if (k === 'enter') submit(); else typeLetter(k);
+  });
+  $('meBoard').addEventListener('pointerdown', e => {
+    const el = e.target.closest('.me-card');
+    if (!el) return;
+    e.preventDefault();
+    clickCard(+el.dataset.i);
+  });
+  window.addEventListener('keydown', e => {
+    if (!running || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) submit(); }
+    else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); backspace(); }
+    else if (/^[a-z']$/i.test(e.key)) { e.preventDefault(); typeLetter(e.key.toLowerCase()); }
+  });
+  $('meGo').onclick = e => { e.currentTarget.blur(); newGame(); };
+  $('meAgain').onclick = e => { e.currentTarget.blur(); newGame(); };
+  show('meStart');
+
+  return { stop, showBest };
+})();
+
 // ===== Switching between the games =====
 const GAMES = {
   // round = the panel shown while a round is being played
@@ -3577,6 +3831,7 @@ const GAMES = {
   wordblitz: { tab: 'tabWordBlitz', panel: 'wordblitzGame', round: 'whGame', stop: () => wordBlitz.stop() },
   wordhunt:  { tab: 'tabWordHunt', panel: 'wordhuntGame', round: 'wsGame', stop: () => wordSearch.stop() },
   escape:   { tab: 'tabEscape', panel: 'escapeGame', round: 'erGame', stop: () => escapeRoom.stop() },
+  memory:   { tab: 'tabMemory', panel: 'memoryGame', round: 'meGame', stop: () => memory.stop() },
   progress: { tab: 'tabProgress', panel: 'progressGame', round: 'progressGame', stop: () => {} }, // no word list here
 };
 function showTab(which) {

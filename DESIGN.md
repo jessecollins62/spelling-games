@@ -8,7 +8,7 @@ A browser-based set of spelling games for a young learner. Everything runs as pl
 
 | File | What it is |
 |---|---|
-| `index.html` | The whole app: styles, the ten games, the Progress tab, tab switching, and the word-list menus. One file, roughly 3,650 lines. |
+| `index.html` | The whole app: styles, the eleven games, the Progress tab, tab switching, and the word-list menus. One file, roughly 3,900 lines. |
 | `words.js` | Word list data (`WORD_LISTS`) and the `fd()` decoy helper. Loaded by both HTML pages. Edit this to add or change lists; the HTML does not need to change. |
 | `meanings.js` | Kid-friendly meanings (`MEANINGS`) for the 987 LMB words that don't have one in `words.js`. Loaded after `words.js` by `index.html`; it fills in `meaning` only where a word has none. Used as Crossword clues. |
 | `dictionary.js` | The English word list (`DICTIONARY`, public-domain ENABLE list with rude words removed) that Word Blitz uses to check bonus words. Big (1.7 MB), so `index.html` loads it only when Word Blitz is opened. |
@@ -47,7 +47,7 @@ Only `word` and `decoys` are required. `meaning` and `lookalikes` are optional; 
 
 ### Current lists
 
-1. **School lists:** **Long E list**, **Long A list**, **Long O list**, **Long U list**, and **R controlled vowels**: 20 words each, hand-written with decoys, meanings, and lookalikes. These work in all ten games.
+1. **School lists:** **Long E list**, **Long A list**, **Long O list**, **Long U list**, and **R controlled vowels**: 20 words each, hand-written with decoys, meanings, and lookalikes. These work in all eleven games.
 2. **LMB 1 – LMB 100**: 10 words each, all 1,000 Seeing Stars words in order. `word` plus auto-generated `decoys: fd("...")` in `words.js`, with meanings from `meanings.js` (13 LMB words also appear in the Long lists and use those meanings). They work in every game except Blaster (no lookalikes). See `LMB-reference.md`; the next series would start at LMB 101.
 
 ### `fd(word)`: auto decoys
@@ -65,7 +65,7 @@ These are simple. Sometimes they make a real word (e.g. `I` → `E`, `Is`), and 
 Order in the file:
 
 1. **`<style>`**: all CSS.
-2. **Markup**: title, tab bar (`#tabs`), word-list menus (`#listSchool`, `#listLMB`), then one container per game (`#curtainGame`, `#scrambleGame`, `#decodeGame`, `#morseGame`, `#blasterGame`, `#crosswordGame`, `#wordguessGame`, `#wordblitzGame`, `#wordhuntGame`, `#escapeGame`). Each game has three panels: start, in-game, and end. Then `#progressGame` (the 📊 Progress tab).
+2. **Markup**: title, tab bar (`#tabs`), word-list menus (`#listSchool`, `#listLMB`), then one container per game (`#curtainGame`, `#scrambleGame`, `#decodeGame`, `#morseGame`, `#blasterGame`, `#crosswordGame`, `#wordguessGame`, `#wordblitzGame`, `#wordhuntGame`, `#escapeGame`, `#memoryGame`). Each game has three panels: start, in-game, and end. Then `#progressGame` (the 📊 Progress tab).
 3. **`words.js`**, **`meanings.js`**, and **`puzzles.js`**, then a **shared helpers** script:
    - `$(id)`: shorthand for `getElementById`.
    - `WORDS`: the active list's `words` array. All games read from it.
@@ -232,12 +232,21 @@ Every game uses the whole active list in random order. Pointer events (`pointerd
 - A timer runs for the whole game. The end screen shows the time, the fastest escape for this list this session (in memory), hints used, and "Words to practice" (any lock with a hint or a misspelling). No points.
 
 
+### 🃏 Memory: flip a card, remember the word, type it
+
+- One face-down card per word (duplicates and letter-less words dropped), in a new random order each game. Cards are 150×100 and wrap, so 20 words make a 5×4 board.
+- Click a card: it flips up, the word is read aloud, and it becomes the **picked** card (green outline). Only one card is up at a time; clicking another flips the first back down.
+- Click the picked card again to flip it back down, then type the word (keyboard or the on-screen QWERTY pad, which includes `'`) and press **Enter**. Typing does nothing until the card is face down; the message says why.
+- Right (letters compared without apostrophes or capitals): the card shrinks away and leaves an empty space, so the other cards keep their places. 1000 pts if it's the first try for that card, 500 after a miss. Wrong: the typed letters shake, and the next key starts fresh. He can peek again as often as he likes.
+- Clearing the board ends the game: time, fastest time for that list (this session only), score, and "Words to practice" (cards with a wrong try).
+- The flip is a quick squeeze (`scaleX(0)`) that swaps which face is shown (`display`), not a 3D turn, so the word can never show through the back of a card. `flip()` reads the card's state when the swap happens, so fast double clicks end on the right side.
+
 ## Progress tracking (`progress.js`, 📊 Progress tab)
 
 - **What's saved:** one record per *finished* game (quitting partway or switching lists records nothing):
   `{ id, when, list, game, words, correct, missed, score, seconds, details, sent }`, stored as a JSON array in `localStorage` key `spellingGames.progress`.
   - `progress.begin(game)` marks when a round started (for `seconds`). `progress.record(game, { words, missed, correct?, score?, details? })` saves it. `correct` defaults to `words - missed.length`. `missed` is lowercased and de-duplicated.
-  - `missed` per game: Curtain and Blaster = not right on the first try; Scramble and Code Breaker = at least one wrong check; Morse Maker = fixed a letter; Crossword = any wrong try; Word Guess = gave up; Word Blitz = list words not found; Escape Room = locks needing a hint or a wrong try; Word Hunt = none (you can't finish without finding them all).
+  - `missed` per game: Curtain and Blaster = not right on the first try; Scramble and Code Breaker = at least one wrong check; Morse Maker = fixed a letter; Crossword = any wrong try; Word Guess = gave up; Word Blitz = list words not found; Escape Room = locks needing a hint or a wrong try; Memory = any wrong try; Word Hunt = none (you can't finish without finding them all).
   - `details`: Word Guess (average guesses, clues used), Word Blitz (bonus words), Escape Room (hints).
 - **Progress tab:** totals (games, words practiced, % right with no mistakes, minutes), the most-missed words in the last 30 games, tables by list and by game, and the 25 most recent games. Buttons: **Download as a spreadsheet** (CSV of everything) and **Erase saved progress**.
 - **Google Sheet:** the parent's own sheet runs `sheet-script.gs` as a web app (setup in `SHEET-SETUP.md`). Its `/exec` link is pasted into the Progress tab and saved in `localStorage` key `spellingGames.sheetUrl`, so it's never in the public repo. Each browser needs it pasted once.
@@ -261,7 +270,7 @@ Every game uses the whole active list in random order. Pointer events (`pointerd
 - **Progress lives in one browser** unless the Google Sheet is connected. Clearing browser data erases it (the sheet keeps its copy).
 - **`fd()` decoys are weak** for very short words and sometimes make real words.
 - **Blaster doesn't work with LMB lists** (they have meanings now, but no lookalikes).
-- **Typing needs a keyboard** in Code Breaker and Crossword. On an iPad or phone without a keyboard there's no on-screen letter pad yet (Word Guess, Word Blitz, and Escape Room have one; Word Hunt is all clicking).
+- **Typing needs a keyboard** in Code Breaker and Crossword. On an iPad or phone without a keyboard there's no on-screen letter pad yet (Word Guess, Word Blitz, Escape Room, and Memory have one; Word Hunt is all clicking).
 - **Cipher code is duplicated** between `index.html` and `print.html`.
 
 ## Adding a word list
